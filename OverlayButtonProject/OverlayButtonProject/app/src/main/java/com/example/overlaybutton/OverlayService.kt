@@ -9,6 +9,8 @@ import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.widget.Toast
 import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.MotionEvent
@@ -26,6 +28,7 @@ class OverlayService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("cfg", Context.MODE_PRIVATE) }
     private var scale = 1f
+    @Volatile private var busy = false
     private val views = mutableListOf<View>()
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -93,17 +96,22 @@ class OverlayService : AccessibilityService() {
 
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
         var lastY = 0f; var moved = false; var dragMode = false
-        val slop = 20 * resources.displayMetrics.density
+        val slop = 16 * resources.displayMetrics.density
+        var lastTap = 0L
 
         val longPress = Runnable {
             if (!moved) {
                 dragMode = true
-                view.alpha = 0.5f
+                view.alpha = 0.6f
+                view.scaleX = 1.3f
+                view.scaleY = 1.3f
                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                Toast.makeText(this, "Mode pindah: geser tombolnya", Toast.LENGTH_SHORT).show()
             }
         }
 
         view.setOnTouchListener { _, e ->
+            if (busy) return@setOnTouchListener true
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY
@@ -137,10 +145,16 @@ class OverlayService : AccessibilityService() {
                     if (dragMode) {
                         dragMode = false
                         view.alpha = 1f
+                        view.scaleX = 1f
+                        view.scaleY = 1f
                         prefs.edit().putInt("${key}_x", p.x).putInt("${key}_y", p.y).apply()
                     } else if (!moved && e.action == MotionEvent.ACTION_UP) {
-                        onTap()
-                        forwardTap(view, p, size)
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastTap > 400) {
+                            lastTap = now
+                            onTap()
+                            forwardTap(view, p, size)
+                        }
                     }
                 }
             }
@@ -152,17 +166,21 @@ class OverlayService : AccessibilityService() {
 
     // Teruskan tap ke aplikasi di belakang tombol
     private fun forwardTap(view: View, p: LP, size: Int) {
+        busy = true
         p.flags = p.flags or LP.FLAG_NOT_TOUCHABLE
-        wm.updateViewLayout(view, p)
-        val path = Path().apply {
-            moveTo(p.x + size / 2f, p.y + size / 2f)
-        }
+        try { wm.updateViewLayout(view, p) } catch (_: Exception) {}
+        val path = Path().apply { moveTo(p.x + size / 2f, p.y + size / 2f) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 50))
             .build()
+        var restored = false
         val restore = {
-            p.flags = p.flags and LP.FLAG_NOT_TOUCHABLE.inv()
-            try { wm.updateViewLayout(view, p) } catch (_: Exception) {}
+            if (!restored) {
+                restored = true
+                p.flags = p.flags and LP.FLAG_NOT_TOUCHABLE.inv()
+                try { wm.updateViewLayout(view, p) } catch (_: Exception) {}
+                handler.postDelayed({ busy = false }, 100)
+            }
         }
         handler.postDelayed({
             val ok = dispatchGesture(gesture, object : GestureResultCallback() {
@@ -170,7 +188,8 @@ class OverlayService : AccessibilityService() {
                 override fun onCancelled(g: GestureDescription?) = restore()
             }, null)
             if (!ok) restore()
-        }, 30)
+        }, 120)
+        handler.postDelayed({ restore() }, 800) // pengaman
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
