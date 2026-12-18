@@ -51,7 +51,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "Pilih PNG transparan, atur tampilan, lalu aktifkan overlay. Gambar hanya ditampilkan secara visual."
+            text = "Pilih PNG transparan dan aktifkan overlay. Trigger SIGHT: tap untuk tampil/sembunyi, geser untuk pindah. Trigger ZOOM: swipe atas/bawah untuk zoom, tap untuk zoom sedikit, tahan 0,45 detik lalu geser untuk memindahkan. Keduanya memudar setelah 3 detik."
             textSize = 14f
             setPadding(0, 8, 0, 16)
         })
@@ -86,7 +86,8 @@ class MainActivity : AppCompatActivity() {
         })
         root.addView(actionButton("Reset pengaturan") {
             prefs.edit().putInt("scale", 100).putInt("alpha", 100)
-                .putInt("offset_x", 0).putInt("offset_y", 0).apply()
+                .putInt("offset_x", 0).putInt("offset_y", 0)
+                .remove("sight_x").remove("sight_y").remove("zoom_x").remove("zoom_y").apply()
             recreate()
         })
         root.addView(TextView(this).apply {
