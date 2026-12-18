@@ -1,1 +1,1 @@
-# wtm-customsight
+#custom sight for war thunder mobile
