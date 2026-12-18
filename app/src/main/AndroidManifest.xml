@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
     <application
-        android:allowBackup="true"
-        android:label="Overlay Button"
+        android:allowBackup="false"
+        android:label="WTM Custom Sight"
         android:theme="@style/Theme.App">
-
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -14,11 +12,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
         <service
             android:name=".OverlayService"
             android:exported="false"
-            android:label="Overlay Button"
+            android:label="WTM Custom Sight"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
